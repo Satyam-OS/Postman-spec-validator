@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Validation Report</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; line-height: 1.6; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .header { text-align: center; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 3px solid #4CAF50; }
+        .header h1 { color: #2c3e50; font-size: 28px; margin-bottom: 10px; }
+        .spec-validation { background: #f8f9fa; padding: 20px; border-radius: 6px; margin-bottom: 30px; border-left: 4px solid #4CAF50; }
+        .spec-validation.invalid { border-left-color: #e74c3c; background: #fee; }
+        .spec-validation h2 { font-size: 20px; margin-bottom: 10px; }
+        .api-section { margin-bottom: 40px; border: 1px solid #e0e0e0; border-radius: 6px; overflow: hidden; }
+        .api-header { background: #34495e; color: white; padding: 15px 20px; }
+        .api-header h3 { font-size: 18px; margin-bottom: 8px; }
+        .status-badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold; margin-left: 10px; }
+        .status-badge.pass { background: #27ae60; color: white; }
+        .status-badge.warning { background: #f39c12; color: white; }
+        .status-badge.error { background: #e74c3c; color: white; }
+        .comparison-section { padding: 20px; }
+        .comparison-section h4 { color: #2c3e50; font-size: 16px; margin-bottom: 15px; padding-bottom: 8px; border-bottom: 2px solid #ecf0f1; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 14px; }
+        th { background: #34495e; color: white; padding: 12px; text-align: left; }
+        td { padding: 12px; border-bottom: 1px solid #ecf0f1; }
+        tr:hover { background: #f8f9fa; }
+        .result-cell { font-weight: 600; text-align: center; }
+        .result-cell.pass { color: #27ae60; }
+        .result-cell.warning { color: #f39c12; }
+        .result-cell.error { color: #e74c3c; }
+        .summary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 8px; margin-top: 40px; }
+        .summary h2 { font-size: 22px; margin-bottom: 20px; text-align: center; }
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+        .summary-item { background: rgba(255,255,255,0.1); padding: 20px; border-radius: 6px; text-align: center; }
+        .summary-item .label { font-size: 14px; opacity: 0.9; }
+        .summary-item .value { font-size: 32px; font-weight: bold; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>OpenAPI Spec vs <span th:text="${report.collectionType}">Collection</span> Postman Collection</h1>
+            <p>Generated: <span th:text="${report.generatedAt}">2024-01-01 12:00:00</span></p>
+        </div>
+        
+        <div class="spec-validation" th:classappend="${report.specValid} ? '' : 'invalid'">
+            <h2>OpenAPI Specification Validation</h2>
+            <p th:text="${report.specValidationMessage}">Validation message</p>
+        </div>
+        
+        <div th:each="api : ${report.results}" class="api-section">
+            <div class="api-header">
+                <h3>
+                    <span th:text="${api.apiName}"></span>
+                    <span class="status-badge" th:classappend="${api.status.name().toLowerCase()}" 
+                          th:text="${api.status}"></span>
+                </h3>
+                <div><strong>Path:</strong> <span th:text="${api.path}"></span> | 
+                     <strong>Method:</strong> <span th:text="${api.method}"></span></div>
+            </div>
+            
+            <div class="comparison-section">
+                <div th:if="${!api.pathComparisons.isEmpty()}">
+                    <h4>1. Path Comparison</h4>
+                    <table>
+                        <tr><th>Field</th><th>Spec</th><th>Postman</th><th>Result</th><th>Explanation</th></tr>
+                        <tr th:each="d : ${api.pathComparisons}">
+                            <td th:text="${d.fieldName}"></td>
+                            <td th:text="${d.specDefinition}"></td>
+                            <td th:text="${d.postmanDefinition}"></td>
+                            <td class="result-cell" th:classappend="${d.resultClass}" th:text="${d.result}"></td>
+                            <td th:text="${d.explanation}"></td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <div th:if="${!api.methodComparisons.isEmpty()}">
+                    <h4>2. HTTP Method</h4>
+                    <table>
+                        <tr><th>Field</th><th>Spec</th><th>Postman</th><th>Result</th><th>Explanation</th></tr>
+                        <tr th:each="d : ${api.methodComparisons}">
+                            <td th:text="${d.fieldName}"></td>
+                            <td th:text="${d.specDefinition}"></td>
+                            <td th:text="${d.postmanDefinition}"></td>
+                            <td class="result-cell" th:classappend="${d.resultClass}" th:text="${d.result}"></td>
+                            <td th:text="${d.explanation}"></td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <div th:if="${!api.headerDiscrepancies.isEmpty()}">
+                    <h4>3a. Header Discrepancies</h4>
+                    <table>
+                        <tr><th>Header</th><th>Spec</th><th>Postman</th><th>Result</th><th>Explanation</th></tr>
+                        <tr th:each="d : ${api.headerDiscrepancies}">
+                            <td th:text="${d.fieldName}"></td>
+                            <td th:text="${d.specDefinition}"></td>
+                            <td th:text="${d.postmanDefinition}"></td>
+                            <td class="result-cell" th:classappend="${d.resultClass}" th:text="${d.result}"></td>
+                            <td th:text="${d.explanation}"></td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <div th:if="${!api.matchedHeaders.isEmpty()}">
+                    <h4>3b. Matched Headers</h4>
+                    <table>
+                        <tr><th>Header</th><th>Spec</th><th>Postman</th><th>Result</th><th>Explanation</th></tr>
+                        <tr th:each="d : ${api.matchedHeaders}">
+                            <td th:text="${d.fieldName}"></td>
+                            <td th:text="${d.specDefinition}"></td>
+                            <td th:text="${d.postmanDefinition}"></td>
+                            <td class="result-cell" th:classappend="${d.resultClass}" th:text="${d.result}"></td>
+                            <td th:text="${d.explanation}"></td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <div th:if="${!api.queryParamComparisons.isEmpty()}">
+                    <h4>4. Query Parameters</h4>
+                    <table>
+                        <tr><th>Parameter</th><th>Spec</th><th>Postman</th><th>Result</th><th>Explanation</th></tr>
+                        <tr th:each="d : ${api.queryParamComparisons}">
+                            <td th:text="${d.fieldName}"></td>
+                            <td th:text="${d.specDefinition}"></td>
+                            <td th:text="${d.postmanDefinition}"></td>
+                            <td class="result-cell" th:classappend="${d.resultClass}" th:text="${d.result}"></td>
+                            <td th:text="${d.explanation}"></td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <div th:if="${!api.requestBodyComparisons.isEmpty()}">
+                    <h4>5. Request Body</h4>
+                    <table>
+                        <tr><th>Field</th><th>Spec</th><th>Postman</th><th>Result</th><th>Explanation</th></tr>
+                        <tr th:each="d : ${api.requestBodyComparisons}">
+                            <td th:text="${d.fieldName}"></td>
+                            <td th:text="${d.specDefinition}"></td>
+                            <td th:text="${d.postmanDefinition}"></td>
+                            <td class="result-cell" th:classappend="${d.resultClass}" th:text="${d.result}"></td>
+                            <td th:text="${d.explanation}"></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="summary">
+            <h2>Summary</h2>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div class="label">Total APIs</div>
+                    <div class="value" th:text="${report.summary.totalApis}">0</div>
+                </div>
+                <div class="summary-item">
+                    <div class="label">Passed</div>
+                    <div class="value" th:text="${report.summary.apisPassed}">0</div>
+                </div>
+                <div class="summary-item">
+                    <div class="label">Warnings</div>
+                    <div class="value" th:text="${report.summary.apisWithWarnings}">0</div>
+                </div>
+                <div class="summary-item">
+                    <div class="label">Failed</div>
+                    <div class="value" th:text="${report.summary.apisFailed}">0</div>
+                </div>
+                <div class="summary-item">
+                    <div class="label">Total Errors</div>
+                    <div class="value" th:text="${report.summary.totalErrors}">0</div>
+                </div>
+                <div class="summary-item">
+                    <div class="label">Total Warnings</div>
+                    <div class="value" th:text="${report.summary.totalWarnings}">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
